@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Tarifas - App Privada</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2c3e50">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+        h2 { text-align: center; color: #333; margin-top: 0; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; color: #666; font-weight: bold; }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2c3e50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover { background-color: #1a252f; }
+        .resultados {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e8f8f5;
+            border-left: 5px solid #1abc9c;
+            border-radius: 5px;
+            display: none;
+        }
+        .resultado-item { margin-bottom: 10px; }
+        .resaltado { font-size: 1.2em; font-weight: bold; color: #16a085; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Tarifa Justa BAQ</h2>
+    
+    <div class="form-group">
+        <label for="distancia">Distancia estimada (Kilómetros):</label>
+        <input type="number" id="distancia" step="0.1" placeholder="Ej. 6">
+    </div>
+
+    <div class="form-group">
+        <label for="tiempo">Tiempo en ruta (Minutos):</label>
+        <input type="number" id="tiempo" placeholder="Ej. 18">
+    </div>
+
+    <div class="form-group">
+        <label for="demanda">Estado del tráfico / Clima:</label>
+        <select id="demanda">
+            <option value="1.0">Tráfico Normal / Valle (x1.0)</option>
+            <option value="1.4">Hora Pico / Tráfico Pesado (x1.4)</option>
+            <option value="1.6">Alta Demanda Nocturna (x1.6)</option>
+            <option value="2.0">Lluvias Fuertes / Arroyos (x2.0)</option>
+        </select>
+    </div>
+
+    <button onclick="calcularTarifa()">Calcular Cobro Ideal</button>
+
+    <div class="resultados" id="panelResultados">
+        <div class="resultado-item">
+            <strong>Oferta inicial justa (InDriver):</strong><br>
+            <span class="resaltado" id="resSubtotal"></span>
+        </div>
+        <div class="resultado-item">
+            <strong>Tarifa esperada (Uber/DiDi):</strong><br>
+            <span class="resaltado" id="resFinal"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcularTarifa() {
+        // Parámetros base de la plataforma
+        const T_base = 2500;
+        const P_km = 1000;
+        const P_min = 200;
+        const C_min = 6000;
+
+        // Captura los datos del usuario
+        const D_km = parseFloat(document.getElementById('distancia').value) || 0;
+        const T_min = parseFloat(document.getElementById('tiempo').value) || 0;
+        const M_din = parseFloat(document.getElementById('demanda').value);
+
+        if (D_km === 0 || T_min === 0) {
+            alert("Por favor ingresa valores válidos para distancia y tiempo.");
+            return;
+        }
+
+        // Se convierte al SI
+        const D_m = D_km * 1000; // Metros
+        const T_s = T_min * 60;  // Segundos
+
+        // Ajuste de parámetros tarifarios
+        const P_m = P_km / 1000; // Costo por metro
+        const P_s = P_min / 60;  // Costo por segundo
+
+        // Calculo de costo por distancia
+        const C_D = D_m * P_m;
+
+        // Calculo de costo por tiempo
+        const C_T = T_s * P_s;
+
+        // Subtotal algorítmico
+        let C_sub = T_base + C_D + C_T;
+
+        // Validación de tarifa mínima
+        C_sub = Math.max(C_sub, C_min);
+
+        // Multiplicador de demanda
+        const C_final = C_sub * M_din;
+
+        // Se muestra el resultado en la interfaz
+        document.getElementById('resSubtotal').innerText = "$" + Math.round(C_sub).toLocaleString('es-CO');
+        document.getElementById('resFinal').innerText = "$" + Math.round(C_final).toLocaleString('es-CO');
+        document.getElementById('panelResultados').style.display = 'block';
+
+
+        // Registro del Service Worker para funcionamiento offline
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('SW registrado con alcance:', reg.scope))
+                    .catch(err => console.error('Error en registro de SW:', err));
+            });
+        }
+    }
+</script>
+
+</body>
+</html>
